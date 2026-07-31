@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, email, displayName, role (admin|officer)
+    //
+    // Collection: customers
+    // Fields: id, accNo, name, phone, address, officer, type, principal, rate, 
+    //         duration, collateral, status, createdAt, notes, bvn, occupation, 
+    //         nok, guarantor, guarantorPhone, procFee, mgmtFee, handFee, createdBy
+    //
+    // Collection: transactions
+    // Fields: id, cid, accNo, type, desc, ref, dir, amount, date, postedBy
+    //
+    // Collection: audit
+    // Fields: type, msg, ts, userId
+    //
+    // Collection: settings
+    // Document: global
+    // Fields: tenantName, tagline, rc, address, phone, expiryDate, commission, defaultRate, defaultProcFee
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "buddielon@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isOfficer() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'officer' || isAdmin());
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      
+      function isValidUser(data) {
+        return hasRequiredFields(['uid', 'email', 'role']) &&
+               data.uid == userId &&
+               isValidEmail(data.email) &&
+               data.role in ['admin', 'officer'];
+      }
+
+      allow create: if isAuthenticated() && 
+                    isValidUser(request.resource.data) && 
+                    (request.resource.data.role == 'officer' || isAdmin());
+                    
+      allow update: if isAuthenticated() && 
+                    isValidUser(request.resource.data) && 
+                    (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /customers/{customerId} {
+      allow read: if isOfficer();
+      
+      function isValidCustomer(data) {
+        return hasRequiredFields(['accNo', 'name', 'phone', 'type', 'status', 'createdAt', 'createdBy']) &&
+               data.name is string && data.name.size() < 100 &&
+               data.phone is string && data.phone.size() < 20 &&
+               data.status in ['active', 'overdue', 'closed', 'Pending Review', 'Underwriting', 'Approved', 'Rejected'];
+      }
+
+      allow create: if isOfficer() && isValidCustomer(request.resource.data) && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isOfficer() && isValidCustomer(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isOfficer();
+      
+      function isValidTransaction(data) {
+        return hasRequiredFields(['cid', 'accNo', 'type', 'dir', 'amount', 'date', 'postedBy']) &&
+               data.amount is number && data.amount > 0 &&
+               data.dir in ['credit', 'debit'] &&
+               data.postedBy == request.auth.uid;
+      }
+
+      allow create: if isOfficer() && isValidTransaction(request.resource.data);
+      allow update: if isOfficer() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['category']) && request.resource.data.category is string && request.resource.data.category.size() < 50;
+      allow delete: if isAdmin();
+    }
+
+    match /audit/{auditId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /settings/global {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // ===============================================================
+    // Persistent Memory
+    // ===============================================================
+    // Generic key-value store backing the Knowledge Base, Agent registry,
+    // per-agent conversation history, and the Proposal Engine. Keys are
+    // namespaced client-side, e.g. "knowledge/<id>", "agents/<id>",
+    // "conversations/<agentId>", "proposals/<id>".
+    match /memory/{key} {
+      allow read: if isOfficer();
+      allow create, update: if isOfficer() &&
+        hasOnlyAllowedFields(['value', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isOfficer();
+    }
+  }
+}

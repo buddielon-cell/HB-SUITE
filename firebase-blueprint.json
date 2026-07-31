@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "Customer": {
+      "title": "Customer",
+      "description": "A banking customer and their account details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "accNo": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "officer": { "type": "string" },
+        "type": { "type": "string" },
+        "principal": { "type": "number" },
+        "rate": { "type": "number" },
+        "duration": { "type": "string" },
+        "collateral": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "overdue", "closed", "pending"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" },
+        "bvn": { "type": "string" },
+        "occupation": { "type": "string" },
+        "nok": { "type": "string" },
+        "guarantor": { "type": "string" },
+        "guarantorPhone": { "type": "string" },
+        "procFee": { "type": "number" },
+        "mgmtFee": { "type": "number" },
+        "handFee": { "type": "number" },
+        "createdBy": { "type": "string", "description": "UID of the user who created this customer" }
+      },
+      "required": ["accNo", "name", "phone", "type", "status", "createdAt", "createdBy"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A financial transaction record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "cid": { "type": "string" },
+        "accNo": { "type": "string" },
+        "type": { "type": "string" },
+        "desc": { "type": "string" },
+        "ref": { "type": "string" },
+        "dir": { "type": "string", "enum": ["credit", "debit"] },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "postedBy": { "type": "string", "description": "UID of the user who posted this transaction" }
+      },
+      "required": ["cid", "accNo", "type", "dir", "amount", "date", "postedBy"]
+    },
+    "AuditEntry": {
+      "title": "Audit Entry",
+      "description": "A system audit log entry",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["create", "txn", "update", "system"] },
+        "msg": { "type": "string" },
+        "ts": { "type": "string", "format": "date-time" },
+        "userId": { "type": "string" }
+      },
+      "required": ["type", "msg", "ts", "userId"]
+    },
+    "SystemSettings": {
+      "title": "System Settings",
+      "description": "Global application settings",
+      "type": "object",
+      "properties": {
+        "tenantName": { "type": "string" },
+        "tagline": { "type": "string" },
+        "rc": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "expiryDate": { "type": "string" },
+        "commission": { "type": "number" },
+        "defaultRate": { "type": "number" },
+        "defaultProcFee": { "type": "number" }
+      }
+    },
+    "User": {
+      "title": "User",
+      "description": "Application user profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "officer"] },
+        "lastLogin": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/customers/{customerId}": {
+      "schema": "Customer",
+      "description": "Customer records"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Transaction records"
+    },
+    "/audit/{auditId}": {
+      "schema": "AuditEntry",
+      "description": "Audit logs"
+    },
+    "/settings/global": {
+      "schema": "SystemSettings",
+      "description": "Global settings"
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    }
+  }
+}

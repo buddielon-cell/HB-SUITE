@@ -1,0 +1,5 @@
+{
+  "name": "HBX Capital Banking Suite",
+  "description": "A production-ready full-stack banking suite with customer management, loan tracking, and real-time analytics.",
+  "requestFramePermissions": ["camera"]
+}
